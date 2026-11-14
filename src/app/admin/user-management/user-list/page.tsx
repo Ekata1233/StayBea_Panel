@@ -23,6 +23,7 @@ import AccessDenied from "@/components/AccessDenied/AccessDenied";
 import { useUserContext } from "@/context/UserContext";
 import { useAuth } from "@/context/AuthContext";
 import { IUser } from "@/types/user";
+import Image from "next/image";
 
 const PAGE_SIZE = 10;
 
@@ -136,14 +137,17 @@ function UserAvatar({
       }`}
     >
       {showImage ? (
-        <img
-          src={photo!}
-          alt={name || "User profile"}
-          className="h-full w-full object-cover"
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setImageError(true)}
-        />
+        
+<Image
+  src={photo!}
+  alt={name || "User profile"}
+  width={44}
+  height={44}
+  className="h-full w-full object-cover"
+  loading="lazy"
+  onError={() => setImageError(true)}
+/>
+
       ) : (
         <span>{initials(name)}</span>
       )}
@@ -669,9 +673,9 @@ const UserListPage = () => {
                           PACKAGE_META[u.package] || PACKAGE_META.FREE;
 
                         const sub = [
-                          genderLabel(u.gender),
+                          genderLabel(u.gender ?? null),
                           u.city,
-                          cmToFtIn(u.height),
+                          cmToFtIn(u.height ?? null),
                         ]
                           .filter(Boolean)
                           .join(" · ");
