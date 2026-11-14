@@ -1,3 +1,4 @@
+
 "use client";
 
 import { IUser } from "@/types/user";
@@ -7,9 +8,16 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useCallback,
+  useRef,
   ReactNode,
 } from "react";
 
+interface UserApiResponse {
+  success: boolean;
+  message: string;
+  data: IUser[];
+}
 
 interface UserContextType {
   user: IUser[];
@@ -22,36 +30,85 @@ const UserContext = createContext<UserContextType | undefined>(
   undefined
 );
 
-export const UserProvider = ({ children }: { children: ReactNode }) => {
+export const UserProvider = ({
+  children,
+}: {
+  children: ReactNode;
+}) => {
   const [user, setUser] = useState<IUser[]>([]);
-  const [userLoading, setUserLoading] = useState<boolean>(false);
+  const [userLoading, setUserLoading] = useState<boolean>(true);
   const [userError, setUserError] = useState<string | null>(null);
 
-  const fetchUser = async () => {
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const fetchUser = useCallback(async (): Promise<void> => {
+    // Cancel any previous pending request
+    abortControllerRef.current?.abort();
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setUserLoading(true);
     setUserError(null);
+
     try {
-      const res = await fetch(`${API_BASE_URL}/api/user/get-all`);
-      const data = await res.json();
+      const response = await fetch(
+        `${API_BASE_URL}/api/user/get-all`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      );
 
-
-
-      if (data.success && Array.isArray(data.data)) {
-        setUser(data.data);
-      } else {
-        setUser([]);
-        setUserError("No user   found.");
+      if (!response.ok) {
+        throw new Error(
+          `Failed to fetch users. Status: ${response.status}`
+        );
       }
-    } catch (error: any) {
-      setUserError(error.message || "Failed to fetch user  .");
+
+      const result: UserApiResponse = await response.json();
+
+      if (!result.success) {
+        throw new Error(
+          result.message || "Failed to fetch users."
+        );
+      }
+
+      if (!Array.isArray(result.data)) {
+        throw new Error("Invalid users data received from API.");
+      }
+
+      setUser(result.data);
+      setUserError(null);
+    } catch (error: unknown) {
+      if (controller.signal.aborted) return;
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while fetching users.";
+
+      console.error("Fetch Users Error:", error);
+
+      setUserError(message);
     } finally {
-      setUserLoading(false);
+      if (!controller.signal.aborted) {
+        setUserLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchUser();
-  }, []);
+    void fetchUser();
+
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [fetchUser]);
 
   return (
     <UserContext.Provider
@@ -67,12 +124,14 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const useUserContext = () => {
+export const useUserContext = (): UserContextType => {
   const context = useContext(UserContext);
+
   if (!context) {
     throw new Error(
-      "useUserContext must be used within an UserProvider"
+      "useUserContext must be used within a UserProvider"
     );
   }
+
   return context;
 };

@@ -6,7 +6,7 @@ export interface IUser {
   phone_number?: string | null;
   google_id?: string | null;
   profile_picture?: string | null;
-
+profilePhoto: string | null;
   is_phone_verified: boolean;
 
   onboarding_step?: string | null;

@@ -148,6 +148,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
           route: "#",
           children: [
             {
+              label: "All Users",
+              route: "/admin/user-management/user-list",
+            },
+            {
               label: "Onboarding-Settings",
               route: "/Onboarding/Onboarding-Settings",
             },
