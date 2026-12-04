@@ -1,12 +1,13 @@
-import DefaultLayout from '@/components/Layouts/DefaultLayout'
-import React from 'react'
+﻿import type { Metadata } from "next";
+import DefaultLayout from "@/components/Layouts/DefaultLayout";
+import EventsDashboard from "./components/EventsDashboard";
 
-function page() {
+export const metadata: Metadata = { title: "Events & trips | StayBea" };
+
+export default function AllEventsPage() {
   return (
     <DefaultLayout>
-    <div>page</div>
+      <EventsDashboard />
     </DefaultLayout>
-  )
+  );
 }
-
-export default page

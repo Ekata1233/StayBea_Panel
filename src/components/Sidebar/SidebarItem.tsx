@@ -1,70 +1,55 @@
-import React from "react";
+﻿import type { ReactNode } from "react";
 import Link from "next/link";
-import SidebarDropdown from "@/components/Sidebar/SidebarDropdown";
-import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import SidebarDropdown, { isSidebarRouteActive, type SidebarLink } from "./SidebarDropdown";
 
-const SidebarItem = ({ item, pageName, setPageName }: any) => {
-  const handleClick = () => {
-    const updatedPageName =
-      pageName !== item.label.toLowerCase() ? item.label.toLowerCase() : "";
-    return setPageName(updatedPageName);
-  };
+export interface SidebarMenuItem extends SidebarLink {
+  icon?: ReactNode;
+  children?: SidebarLink[];
+}
 
-  const pathname = usePathname();
+interface SidebarItemProps {
+  item: SidebarMenuItem;
+  pathname: string;
+  expandedMenu: string | null;
+  onToggle: (label: string) => void;
+  onNavigate: () => void;
+}
 
-  const isActive = (item: any) => {
-    if (item.route === pathname) return true;
-    if (item.children) {
-      return item.children.some((child: any) => isActive(child));
-    }
-    return false;
-  };
-
-  const isItemActive = isActive(item);
-
-  return (
+export default function SidebarItem({
+  item,
+  pathname,
+  expandedMenu,
+  onToggle,
+  onNavigate,
+}: SidebarItemProps) {
+  const active = item.children
+    ? item.children.some(({ route }) => isSidebarRouteActive(pathname, route))
+    : isSidebarRouteActive(pathname, item.route);
+  const expanded = expandedMenu === item.label || (expandedMenu === null && active);
+  const rowClass = `flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bf4165] ${active ? "bg-gradient-to-r from-[#fbe5ec] to-[#faeef1] text-[#ac3056]" : "text-[#46413f] hover:bg-[#faf4f6] hover:text-[#ac3056]"}`;
+  const label = (
     <>
-      <li>
-        <Link
-          href={item.route}
-          onClick={handleClick}
-          className={`${isItemActive ? "bg-white text-gray-800 dark:bg-white-4" : ""} group relative flex items-center gap-2.5 rounded-sm px-4 py-2 font-medium text-bodydark1 duration-300 ease-in-out hover:bg-white hover:text-gray-800 dark:hover:bg-white-4`}
-        >
-          {item.icon}
-          {item.label}
-          {item.children && (
-            <svg
-              className={`absolute right-4 top-1/2 -translate-y-1/2 fill-current ${
-                pageName === item.label.toLowerCase() && "rotate-180"
-              }`}
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M4.41107 6.9107C4.73651 6.58527 5.26414 6.58527 5.58958 6.9107L10.0003 11.3214L14.4111 6.91071C14.7365 6.58527 15.2641 6.58527 15.5896 6.91071C15.915 7.23614 15.915 7.76378 15.5896 8.08922L10.5896 13.0892C10.2641 13.4147 9.73651 13.4147 9.41107 13.0892L4.41107 8.08922C4.08563 7.76378 4.08563 7.23614 4.41107 6.9107Z"
-                fill=""
-              />
-            </svg>
-          )}
-        </Link>
-
-        {item.children && (
-          <div
-            className={`translate transform overflow-hidden ${
-              pageName !== item.label.toLowerCase() && "hidden"
-            }`}
-          >
-            <SidebarDropdown item={item.children} />
-          </div>
-        )}
-      </li>
+      {item.icon && <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center [&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>}
+      <span className="min-w-0 flex-1">{item.label}</span>
     </>
   );
-};
 
-export default SidebarItem;
+  return (
+    <li>
+      {item.children ? (
+        <>
+          <button type="button" aria-expanded={expanded} className={rowClass} onClick={() => onToggle(expanded ? "" : item.label)}>
+            {label}
+            <ChevronDown size={16} aria-hidden="true" className={`shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+          </button>
+          {expanded && <SidebarDropdown links={item.children} pathname={pathname} onNavigate={onNavigate} />}
+        </>
+      ) : (
+        <Link href={item.route} aria-current={active ? "page" : undefined} className={rowClass} onClick={onNavigate}>
+          {label}
+        </Link>
+      )}
+    </li>
+  );
+}

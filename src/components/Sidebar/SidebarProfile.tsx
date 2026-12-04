@@ -51,7 +51,7 @@ const SidebarProfile = () => {
   };
 
   return (
-    <div className="absolute bottom-2 left-2 right-2">
+    <div className="w-full">
       <ClickOutside
         onClick={() => setDropdownOpen(false)}
         className="relative"
@@ -59,7 +59,7 @@ const SidebarProfile = () => {
         {/* Profile Card */}
         <div
           onClick={() => setDropdownOpen(!dropdownOpen)}
-          className="flex cursor-pointer items-center gap-3 rounded-lg bg-white/20 p-3 backdrop-blur dark:bg-boxdark"
+          className="flex cursor-pointer items-center gap-3 rounded-lg bg-[#faf4f6] p-3 hover:bg-[#f8e9ee]"
         >
           <div className="relative h-10 w-10">
             <Image
@@ -71,19 +71,19 @@ const SidebarProfile = () => {
           </div>
 
           <div className="flex flex-col text-sm">
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[#272321]">
               {details
                 ? `${details.firstName} ${details.lastName}`
                 : "Loading..."}
             </span>
 
-            <span className="text-xs text-gray-200">
+            <span className="text-xs text-[#756d69]">
               {details?.email || "loading@email.com"}
             </span>
           </div>
 
           <svg
-            className="ml-auto fill-white"
+            className="ml-auto fill-[#756d69]"
             width="12"
             height="8"
             viewBox="0 0 12 8"
@@ -94,12 +94,12 @@ const SidebarProfile = () => {
 
         {/* Dropdown */}
         {dropdownOpen && (
-          <div className="absolute bottom-18 left-0 w-full rounded-lg border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
+          <div className="absolute bottom-18 left-0 w-full rounded-lg border border-[#eee7ea] bg-white shadow-lg">
             <ul className="flex flex-col">
               <li>
                 <button
                   onClick={() => router.push("/profile")}
-                  className="w-full px-4 py-3 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full px-4 py-3 text-left text-sm hover:bg-gray-100"
                 >
                   My Profile
                 </button>
@@ -107,7 +107,7 @@ const SidebarProfile = () => {
               <li>
                 <button
                   onClick={() => router.push("/settings")}
-                  className="w-full px-4 py-3 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full px-4 py-3 text-left text-sm hover:bg-gray-100"
                 >
                   Settings
                 </button>
@@ -115,13 +115,13 @@ const SidebarProfile = () => {
 
               {/* divider between settings and sign out */}
               <li>
-                <hr className="my-2 border-gray-200 dark:border-gray-700" />
+                <hr className="my-2 border-gray-200" />
               </li>
 
               <li>
                 <button
                   onClick={handleLogout}
-                  className="w-full px-4 py-3 text-left text-sm text-red-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full px-4 py-3 text-left text-sm text-red-500 hover:bg-gray-100"
                 >
                   Sign out
                 </button>
