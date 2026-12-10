@@ -119,10 +119,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
               label: "Onboarding-Settings",
               route: "/Onboarding/Onboarding-Settings",
             },
-            {
-              label: "Early-Access Waitlist",
-              route: "/Onboarding/Early-Access-Waitlist",
-            },
+            // {
+            //   label: "Early-Access Waitlist",
+            //   route: "/Onboarding/Early-Access-Waitlist",
+            // },
           ],
         },
       ],
@@ -259,6 +259,25 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
           ),
           route: "/admin/events/all-events",
         },
+        {
+  label: "Events Global",
+  icon: (
+    <svg
+      className="fill-current"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M9 1C4.58 1 1 4.58 1 9C1 13.42 4.58 17 9 17C13.42 17 17 13.42 17 9C17 4.58 13.42 1 9 1ZM14.92 8H12.9C12.8 6.5 12.42 5.1 11.8 3.9C13.42 4.8 14.62 6.28 14.92 8ZM9 3C9.9 4.3 10.6 6 10.9 8H7.1C7.4 6 8.1 4.3 9 3ZM6.2 3.9C5.58 5.1 5.2 6.5 5.1 8H3.08C3.38 6.28 4.58 4.8 6.2 3.9ZM3.08 10H5.1C5.2 11.5 5.58 12.9 6.2 14.1C4.58 13.2 3.38 11.72 3.08 10ZM9 15C8.1 13.7 7.4 12 7.1 10H10.9C10.6 12 9.9 13.7 9 15ZM11.8 14.1C12.42 12.9 12.8 11.5 12.9 10H14.92C14.62 11.72 13.42 13.2 11.8 14.1Z"
+        fill="currentColor"
+      />
+    </svg>
+  ),
+  route: "/admin/events/events-global",
+},
         {
           label: "City partners",
           icon: (

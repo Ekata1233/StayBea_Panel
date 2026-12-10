@@ -1,99 +1,435 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { listings as sampleListings, type Listing } from "../listings";
+import { useRouter } from "next/navigation";
+
+import type { Listing } from "../listings";
+
 import { useEventsPage } from "../useEventsPage";
-import { emptyFilters, EventsFilters, type Category } from "./EventsFilters";
-import { EventsSummary, ReviewBanner } from "./EventsSummary";
+
+import {
+  emptyFilters,
+  EventsFilters,
+  type Category,
+} from "./EventsFilters";
+
+import {
+  EventsSummary,
+  ReviewBanner,
+} from "./EventsSummary";
+
 import { EventsTable } from "./EventsTable";
-import { ListingDetails } from "./ListingDetails";
+
 import { ListingsPagination } from "./ListingsPagination";
 
-const categoryMatches: Record<Category, (row: Listing) => boolean> = {
+// ============================================
+// CATEGORY FILTERS
+// ============================================
+
+const categoryMatches: Record<
+  Category,
+  (row: Listing) => boolean
+> = {
   All: () => true,
-  Events: (row) => row.kind === "Event",
-  Trips: (row) => row.kind === "Trip",
-  "Partner App": (row) => row.source === "Partner App",
-  "Needs review": (row) => row.source === "Partner App" && row.status === "In review",
+
+  Events: (row) =>
+    row.kind === "Event",
+
+  Trips: (row) =>
+    row.kind === "Trip",
+
+  "Partner App": (row) =>
+    row.source === "Partner App",
+
+  "Needs review": (row) =>
+    row.source === "Partner App" &&
+    row.status === "In review",
 };
+
+// ============================================
+// EXPORT LISTINGS CSV
+// ============================================
 
 function exportListings(rows: Listing[]) {
   const records = [
-    ["ID", "Title", "Format", "Source", "City", "Host", "When", "Venue", "Entry from (INR)", "Women booked", "Women capacity", "Men booked", "Men capacity", "Waitlist", "Status"],
+    [
+      "ID",
+      "Title",
+      "Format",
+      "Source",
+      "City",
+      "Host",
+      "When",
+      "Venue",
+      "Entry from (INR)",
+      "Women booked",
+      "Women capacity",
+      "Men booked",
+      "Men capacity",
+      "Waitlist",
+      "Status",
+    ],
+
     ...rows.map((row) => [
-      row.id, row.title, row.format, row.source, row.city, row.host, row.when, row.venue,
-      row.price, row.women, row.womenCapacity, row.men, row.menCapacity, row.waitlist, row.status,
+      row.id,
+      row.title,
+      row.format,
+      row.source,
+      row.city,
+      row.host,
+      row.when,
+      row.venue,
+      row.price,
+      row.women,
+      row.womenCapacity,
+      row.men,
+      row.menCapacity,
+      row.waitlist,
+      row.status,
     ]),
   ];
-  const csv = records.map((record) => record.map((value) => {
-    const text = String(value ?? "");
-    const escaped = typeof value === "string" && (/^[\t\r\n]|^\s*[=+@-]/).test(text) ? "'" + text : text;
-    return `"${escaped.replaceAll('"', '""')}"`;
-  }).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+
+  const csv = records
+    .map((record) =>
+      record
+        .map((value) => {
+          const text = String(value ?? "");
+
+          // Prevent CSV formula injection
+          const escaped =
+            typeof value === "string" &&
+            /^[\t\r\n]|^\s*[=+@-]/.test(text)
+              ? "'" + text
+              : text;
+
+          return `"${escaped.replaceAll(
+            '"',
+            '""',
+          )}"`;
+        })
+        .join(","),
+    )
+    .join("\r\n");
+
+  const blob = new Blob(["\uFEFF", csv], {
+    type: "text/csv;charset=utf-8",
+  });
+
+  const url = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
+
   link.href = url;
   link.download = "events-and-trips.csv";
+
+  document.body.appendChild(link);
+
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  document.body.removeChild(link);
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
 
+// ============================================
+// MAIN DASHBOARD COMPONENT
+// ============================================
+
 export default function EventsDashboard() {
-  const [category, setCategory] = useState<Category>("All");
-  const [filters, setFilters] = useState(emptyFilters);
-  const [selected, setSelected] = useState<Listing | null>(null);
+  const router = useRouter();
+
+  // ==========================================
+  // STATES
+  // ==========================================
+
+  const [category, setCategory] =
+    useState<Category>("All");
+
+  const [filters, setFilters] =
+    useState(emptyFilters);
+
   const [page, setPage] = useState(1);
-  const { data, loading, retry } = useEventsPage(page);
-  const showSample = !loading && !data?.rows.length;
-  const listings = showSample ? sampleListings : data?.rows ?? [];
-  const pending = listings.filter(categoryMatches["Needs review"]).length;
-  const changes = listings.filter((row) => row.source === "Partner App" && row.status === "Changes requested").length;
-  const query = filters.query.trim().toLowerCase();
-  const visibleRows = listings.filter((row) =>
-    categoryMatches[category](row) &&
-    (!filters.city || row.city === filters.city) &&
-    (!filters.format || row.format === filters.format) &&
-    (!filters.status || row.status === filters.status) &&
-    [row.title, row.venue, row.id].some((value) => value.toLowerCase().includes(query)),
+
+  // ==========================================
+  // FETCH EVENT LISTINGS
+  // ==========================================
+
+  const {
+    data,
+    loading,
+    retry,
+  } = useEventsPage(page);
+
+  const listings = data?.rows ?? [];
+
+  // ==========================================
+  // REVIEW COUNTS
+  // ==========================================
+
+  const pending = listings.filter(
+    categoryMatches["Needs review"],
+  ).length;
+
+  const changes = listings.filter(
+    (row) =>
+      row.source === "Partner App" &&
+      row.status === "Changes requested",
+  ).length;
+
+  // ==========================================
+  // SEARCH QUERY
+  // ==========================================
+
+  const query = filters.query
+    .trim()
+    .toLowerCase();
+
+  // ==========================================
+  // FILTER LISTINGS
+  // ==========================================
+
+  const visibleRows = listings.filter(
+    (row) => {
+      const matchesCategory =
+        categoryMatches[category](row);
+
+      const matchesCity =
+        !filters.city ||
+        row.city === filters.city;
+
+      const matchesFormat =
+        !filters.format ||
+        row.format === filters.format;
+
+      const matchesStatus =
+        !filters.status ||
+        row.status === filters.status;
+
+      const matchesSearch = [
+        row.title,
+        row.venue,
+        row.id,
+      ].some((value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .includes(query),
+      );
+
+      return (
+        matchesCategory &&
+        matchesCity &&
+        matchesFormat &&
+        matchesStatus &&
+        matchesSearch
+      );
+    },
   );
 
-  function showCategory(nextCategory: Category) {
+  // ==========================================
+  // CHANGE CATEGORY & RESET FILTERS
+  // ==========================================
+
+  function showCategory(
+    nextCategory: Category,
+  ) {
     setCategory(nextCategory);
+
     setFilters(emptyFilters);
   }
 
+  // ==========================================
+  // MANAGE EVENT
+  // ==========================================
+
+  function handleManage(row: Listing) {
+    if (!row.id) return;
+
+    router.push(
+      `/admin/events/all-events/${encodeURIComponent(
+        row.id,
+      )}`,
+    );
+  }
+
+  // ==========================================
+  // EXPORT FILTERED LISTINGS
+  // ==========================================
+
+  function handleExport() {
+    if (!visibleRows.length) return;
+
+    exportListings(visibleRows);
+  }
+
+  // ==========================================
+  // RESET FILTERS
+  // ==========================================
+
+  function handleReset() {
+    setCategory("All");
+
+    setFilters(emptyFilters);
+  }
+
+  // ==========================================
+  // RENDER DASHBOARD
+  // ==========================================
+
   return (
     <div className="min-w-0 bg-[#faf8f4] text-[#25211e]">
+      {/* ====================================
+          PAGE HEADER
+      ===================================== */}
+
       <header className="border-b border-[#ebe7df] px-4 py-4 sm:px-6">
-        <h1 className="text-2xl font-bold leading-tight">Events &amp; trips</h1>
-        <p className="mt-1 text-sm font-medium text-[#68635e]">Welvors-run and Partner App listings</p>
+        <h1 className="text-2xl font-bold leading-tight">
+          Events &amp; trips
+        </h1>
+
+        <p className="mt-1 text-sm font-medium text-[#68635e]">
+          Welvors-run and Partner App listings
+        </p>
       </header>
+
+      {/* ====================================
+          MAIN CONTENT
+      ===================================== */}
+
       <div className="space-y-5 px-4 py-4 sm:px-6">
-        <ReviewBanner count={pending} changes={changes} onOpen={() => showCategory("Needs review")} />
-        <EventsSummary rows={visibleRows} live={Boolean(data?.rows.length)} />
-        <section aria-label="Listings" className="overflow-hidden rounded-2xl border border-[#e9e5df] bg-white shadow-sm">
-          <EventsFilters category={category} onCategory={setCategory} filters={filters} onFilters={setFilters}
-            rows={listings} pending={pending} onExport={() => exportListings(visibleRows)} canExport={visibleRows.length > 0} />
+        {/* REVIEW BANNER */}
+
+        <ReviewBanner
+          count={pending}
+          changes={changes}
+          onOpen={() =>
+            showCategory("Needs review")
+          }
+        />
+
+        {/* EVENT SUMMARY */}
+
+        <EventsSummary
+          rows={visibleRows}
+          live={Boolean(data)}
+        />
+
+        {/* ==================================
+            EVENT LISTINGS SECTION
+        =================================== */}
+
+        <section
+          aria-label="Listings"
+          className="overflow-hidden rounded-2xl border border-[#e9e5df] bg-white shadow-sm"
+        >
+          {/* EVENT FILTERS */}
+
+          <EventsFilters
+            category={category}
+            onCategory={setCategory}
+            filters={filters}
+            onFilters={setFilters}
+            rows={listings}
+            pending={pending}
+            onExport={handleExport}
+            canExport={
+              visibleRows.length > 0
+            }
+          />
+
+          {/* ================================
+              LOADING STATE
+          ================================= */}
+
           {loading ? (
-            <p role="status" className="border-t border-[#e9e5df] px-5 py-10 text-center text-sm">Loading listings…</p>
+            <div
+              role="status"
+              className="border-t border-[#e9e5df] px-5 py-16 text-center"
+            >
+              <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#e9e5df] border-t-[#a73555]" />
+
+              <p className="mt-4 text-sm font-medium text-[#68635e]">
+                Loading event listings...
+              </p>
+            </div>
+          ) : !data ? (
+            /* ==============================
+                API ERROR STATE
+            =============================== */
+
+            <div
+              role="alert"
+              className="border-t border-[#e9e5df] px-5 py-16 text-center"
+            >
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fce9ee]">
+                <span className="text-2xl">
+                  ⚠️
+                </span>
+              </div>
+
+              <h3 className="text-base font-bold text-[#a12d4c]">
+                Unable to load event listings
+              </h3>
+
+              <p className="mt-2 text-sm text-[#68635e]">
+                Something went wrong while
+                fetching events and trips.
+                Please try again.
+              </p>
+
+              <button
+                type="button"
+                onClick={retry}
+                className="mt-5 rounded-xl bg-[#a73555] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#902b49]"
+              >
+                Try again
+              </button>
+            </div>
           ) : (
             <>
-              {showSample && (
-                <div role="status" className="flex flex-wrap items-center gap-3 border-t border-[#e9e5df] px-5 py-3 text-sm text-[#68635e]">
-                  <span>{data === null ? "Live listings are unavailable. Showing sample listings." : "No live listings on this page. Showing sample listings."}</span>
-                  {data === null && <button type="button" onClick={retry} className="font-semibold text-[#a73555] underline">Try again</button>}
-                  {page > 1 && !data?.pagination.hasPreviousPage && (
-                    <button type="button" onClick={() => setPage(1)} className="font-semibold underline">First page</button>
-                  )}
-                </div>
+              {/* ============================
+                  EVENT TABLE
+              ============================= */}
+
+              <EventsTable
+                rows={visibleRows}
+                onManage={handleManage}
+                onReset={handleReset}
+              />
+
+              {/* ============================
+                  PAGINATION
+              ============================= */}
+
+              {data.pagination.totalPages >
+                0 && (
+                <ListingsPagination
+                  pagination={data.pagination}
+                  onPage={setPage}
+                />
               )}
-              <EventsTable rows={visibleRows} onManage={setSelected} onReset={() => showCategory("All")} />
-              {data && data.pagination.totalPages > 0 && <ListingsPagination pagination={data.pagination} onPage={setPage} />}
+
+              {/* EMPTY PAGE RECOVERY */}
+
+              {listings.length === 0 &&
+                page > 1 && (
+                  <div className="border-t border-[#e9e5df] p-4 text-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPage(1)
+                      }
+                      className="text-sm font-semibold text-[#a73555] underline"
+                    >
+                      Return to first page
+                    </button>
+                  </div>
+                )}
             </>
           )}
         </section>
       </div>
-      {selected && <ListingDetails listing={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

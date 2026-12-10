@@ -1,12 +1,30 @@
-import DefaultLayout from '@/components/Layouts/DefaultLayout'
-import React from 'react'
+import type { Metadata } from "next";
 
-function page() {
+import DefaultLayout from "@/components/Layouts/DefaultLayout";
+
+import {
+  CityPartnersProvider,
+} from "@/context/CityPartnersContext";
+
+import CityPartnersDashboard from "./components/CityPartnersDashboard";
+
+export const metadata: Metadata = {
+  title: "City Event Partners | Welvors Admin",
+
+  description:
+    "Manage city event partners, organizer onboarding, events and partner revenue.",
+};
+
+export default function CityPartnersPage() {
   return (
     <DefaultLayout>
-    <div>page</div>
-    </DefaultLayout>
-  )
-}
 
-export default page
+      <CityPartnersProvider>
+
+        <CityPartnersDashboard />
+
+      </CityPartnersProvider>
+
+    </DefaultLayout>
+  );
+}
