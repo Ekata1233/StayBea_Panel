@@ -17,9 +17,12 @@ const iconColors = [
 ];
 
 function splitItem(value: string) {
-  const match = value.match(
-    /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u,
+  const emojiRegex = new RegExp(
+    "^(\\p{Extended_Pictographic}(?:\\uFE0F|\\u200D\\p{Extended_Pictographic})*)\\s*",
+    "u",
   );
+
+  const match = value.match(emojiRegex);
 
   return {
     icon: match?.[1] || "✓",
