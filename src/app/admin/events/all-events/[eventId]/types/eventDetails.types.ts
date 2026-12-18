@@ -843,6 +843,29 @@ export interface EventDetails {
 
   relatedEvents: RelatedEvent[];
 
+
+
+ // ==========================================
+// REACTIVATION INFORMATION
+// ==========================================
+
+eventSource?: string;
+
+isReactivated?: boolean;
+
+reactivationId?: string | null;
+
+reactivationStatus?: string | null;
+
+reactivation?: EventReactivation | null;
+
+originalDates?: EventDate[];
+
+proposedDates?: ReactivationProposedDate[];
+
+publishedDates?: EventDate[];
+
+hasPublishedDates?: boolean;
   // ==========================================
   // OPTIONAL ADMIN INFORMATION
   // ==========================================
@@ -860,4 +883,95 @@ export interface EventDetails {
   isDeleted?: boolean;
 
   deletedAt?: string | null;
+}
+
+// ==========================================
+// EVENT DETAILS MODE
+// ==========================================
+
+export type EventDetailsMode =
+  | "event"
+  | "reactivation";
+
+// ==========================================
+// REACTIVATION PROPOSED DATE
+// ==========================================
+
+export interface ReactivationProposedDate {
+  id: string;
+
+  reactivationId: string;
+
+  startDateTime: string;
+
+  endDateTime: string;
+
+  gateOpensAt: string | null;
+
+  timezone: string;
+
+  isPrimary: boolean;
+
+  isMoreDate: boolean;
+
+  createdAt?: string;
+
+  updatedAt?: string;
+}
+
+// ==========================================
+// REACTIVATION INFORMATION
+// ==========================================
+
+export interface EventReactivation {
+  id: string;
+
+  eventId: string;
+
+  status: string;
+
+  previousEventStatus: string;
+
+  submittedAt: string | null;
+
+  reviewedAt: string | null;
+
+  approvedAt: string | null;
+
+  rejectedAt: string | null;
+
+  rejectionReason: string | null;
+
+  publishedAt: string | null;
+
+  pausedAt?: string | null;
+
+  pauseReason?: string | null;
+
+  expiredAt?: string | null;
+
+  completedAt?: string | null;
+
+  cancelledAt?: string | null;
+
+  cancellationReason?: string | null;
+
+  createdAt: string;
+
+  updatedAt: string;
+}
+
+// ==========================================
+// ADMIN REACTIVATION DETAILS RESPONSE
+// ==========================================
+
+export interface AdminReactivationDetails
+  extends EventReactivation {
+  dates?: ReactivationProposedDate[] | null;
+
+  proposedDates?: ReactivationProposedDate[] | null;
+
+  publishedDates?: EventDate[] | null;
+
+  event?: Partial<EventDetails> | null;
 }

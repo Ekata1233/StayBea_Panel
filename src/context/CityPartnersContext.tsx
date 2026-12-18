@@ -1,7 +1,7 @@
 "use client";
 
 import { getAllOrganizersApi, getOrganizerApiError } from "@/app/admin/events/city-partners/services/cityPartners.service";
-import { CityPartnersStats, Organizer, OrganizerSummary } from "@/app/admin/events/city-partners/types/cityPartners.types";
+import { CityPartnersStats, Organizer, OrganizerSummary, StatusFilters } from "@/app/admin/events/city-partners/types/cityPartners.types";
 import { calculatePartnerStats } from "@/app/admin/events/city-partners/utils/cityPartners.utils";
 import {
   createContext,
@@ -16,18 +16,9 @@ import {
 
 
 
-export type PartnerTab =
-  | "ACTIVE"
-  | "ONBOARDING"
-  | "ALL";
-
 interface CityPartnersContextValue {
-  organizers: Organizer[];
-
-  activePartners: Organizer[];
-  onboardingPartners: Organizer[];
-
-  filteredPartners: Organizer[];
+  filters: StatusFilters;
+  setFilters: (filters: StatusFilters) => void;
   paginatedPartners: Organizer[];
 
   summary: OrganizerSummary | null;
@@ -35,12 +26,6 @@ interface CityPartnersContextValue {
 
   loading: boolean;
   error: string | null;
-
-  tab: PartnerTab;
-  setTab: (tab: PartnerTab) => void;
-
-  search: string;
-  setSearch: (search: string) => void;
 
   page: number;
   setPage: (page: number) => void;
@@ -57,14 +42,7 @@ const CityPartnersContext =
     null,
   );
 
-const ONBOARDING_STATUSES = new Set([
-  "DRAFT",
-  "UNDER_REVIEW",
-  "CHANGES_REQUIRED",
-  "AGREEMENT_PENDING",
-]);
-
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 50;
 
 export function CityPartnersProvider({
   children,
@@ -83,11 +61,7 @@ export function CityPartnersProvider({
   const [error, setError] =
     useState<string | null>(null);
 
-  const [tab, updateTab] =
-    useState<PartnerTab>("ACTIVE");
-
-  const [search, updateSearch] =
-    useState("");
+  const [filters, updateFilters] = useState<StatusFilters>({});
 
   const [currentPage, updatePage] =
     useState(1);
@@ -111,6 +85,7 @@ export function CityPartnersProvider({
 
     try {
       const response = await getAllOrganizersApi(
+        filters,
         controller.signal,
       );
 
@@ -127,7 +102,7 @@ export function CityPartnersProvider({
         setLoading(false);
       }
     }
-  }, []);
+  }, [filters]);
 
   // ==========================================
   // INITIAL FETCH
@@ -140,33 +115,6 @@ export function CityPartnersProvider({
       abortControllerRef.current?.abort();
     };
   }, [fetchPartners]);
-
-  // ==========================================
-  // ACTIVE PARTNERS
-  // ==========================================
-
-  const activePartners = useMemo(
-    () =>
-      organizers.filter(
-        (organizer) =>
-          organizer.status === "ACTIVE",
-      ),
-    [organizers],
-  );
-
-  // ==========================================
-  // ONBOARDING PARTNERS
-  // ==========================================
-
-  const onboardingPartners = useMemo(
-    () =>
-      organizers.filter((organizer) =>
-        ONBOARDING_STATUSES.has(
-          organizer.status,
-        ),
-      ),
-    [organizers],
-  );
 
   // ==========================================
   // SUMMARY
@@ -182,78 +130,21 @@ export function CityPartnersProvider({
   );
 
   // ==========================================
-  // CHANGE TAB
+  // STATUS FILTERS
   // ==========================================
-
-  const setTab = useCallback(
-    (value: PartnerTab) => {
-      updateTab(value);
-      updatePage(1);
-    },
-    [],
-  );
-
-  // ==========================================
-  // SEARCH
-  // ==========================================
-
-  const setSearch = useCallback(
-    (value: string) => {
-      updateSearch(value);
-      updatePage(1);
-    },
-    [],
-  );
-
-  // ==========================================
-  // FILTER PARTNERS
-  // ==========================================
-
-  const filteredPartners = useMemo(() => {
-    let items: Organizer[];
-
-    switch (tab) {
-      case "ACTIVE":
-        items = activePartners;
-        break;
-
-      case "ONBOARDING":
-        items = onboardingPartners;
-        break;
-
-      default:
-        items = organizers;
-    }
-
-    const query =
-      search.trim().toLowerCase();
-
-    if (!query) return items;
-
-    return items.filter((organizer) =>
-      [
-        organizer.legalName,
-        organizer.businessId,
-        organizer.principalPlace,
-        organizer.status,
-      ].some((value) =>
-        value?.toLowerCase().includes(query),
-      ),
-    );
-  }, [
-    organizers,
-    activePartners,
-    onboardingPartners,
-    tab,
-    search,
-  ]);
+  const setFilters = useCallback((next: StatusFilters) => {
+    setOrganizers([]);
+    setLoading(true);
+    updatePage(1);
+    updateFilters(next);
+  }, []);
 
   // ==========================================
   // PAGINATION
   // ==========================================
 
   const totalItems =
-    filteredPartners.length;
+    organizers.length;
 
   const totalPages = Math.max(
     1,
@@ -281,11 +172,11 @@ export function CityPartnersProvider({
     const start =
       (page - 1) * PAGE_SIZE;
 
-    return filteredPartners.slice(
+    return organizers.slice(
       start,
       start + PAGE_SIZE,
     );
-  }, [filteredPartners, page]);
+  }, [organizers, page]);
 
   // ==========================================
   // CONTEXT VALUE
@@ -293,12 +184,8 @@ export function CityPartnersProvider({
 
   const value = useMemo(
     () => ({
-      organizers,
-
-      activePartners,
-      onboardingPartners,
-
-      filteredPartners,
+      filters,
+      setFilters,
       paginatedPartners,
 
       summary,
@@ -307,11 +194,6 @@ export function CityPartnersProvider({
       loading,
       error,
 
-      tab,
-      setTab,
-
-      search,
-      setSearch,
 
       page,
       setPage,
@@ -323,19 +205,13 @@ export function CityPartnersProvider({
       fetchPartners,
     }),
     [
-      organizers,
-      activePartners,
-      onboardingPartners,
-      filteredPartners,
+      filters,
+      setFilters,
       paginatedPartners,
       summary,
       stats,
       loading,
       error,
-      tab,
-      setTab,
-      search,
-      setSearch,
       page,
       setPage,
       totalPages,

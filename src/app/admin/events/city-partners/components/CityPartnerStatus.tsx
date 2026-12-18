@@ -1,4 +1,5 @@
 import type {
+  AccountStatus,
   OrganizerStatus,
 } from "../types/cityPartners.types";
 
@@ -7,9 +8,10 @@ import {
 } from "../utils/cityPartners.utils";
 
 const statusStyles: Record<
-  OrganizerStatus,
+  OrganizerStatus | AccountStatus,
   string
 > = {
+  DELETED: "bg-red-50 text-red-700",
   ACTIVE:
     "bg-[#e2f5eb] text-[#25a765]",
 
@@ -38,7 +40,7 @@ const statusStyles: Record<
 export default function CityPartnerStatus({
   status,
 }: {
-  status: OrganizerStatus;
+  status: OrganizerStatus | AccountStatus;
 }) {
   return (
     <span

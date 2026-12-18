@@ -5,6 +5,7 @@ import { API_BASE_URL } from "@/utils/api";
 import type {
   Organizer,
   OrganizerQuery,
+  StatusFilters,
   OrganizersData,
   OrganizersApiResponse,
 } from "../types/cityPartners.types";
@@ -65,10 +66,11 @@ export async function getOrganizersApi(
       {
         params: {
           page: query.page ?? 1,
-          limit: query.limit ?? 20,
+          limit: query.limit ?? 50,
           search: query.search?.trim() || undefined,
           status: query.status || undefined,
-          sortBy: query.sortBy ?? "newest",
+          accountStatus: query.accountStatus || undefined,
+          sortBy: query.sortBy,
         },
         signal,
       },
@@ -89,12 +91,13 @@ export async function getOrganizersApi(
 // ==========================================
 
 export async function getAllOrganizersApi(
+  filters: StatusFilters,
   signal?: AbortSignal,
 ) {
   const firstPage = await getOrganizersApi(
     {
       page: 1,
-      limit: 20,
+      ...filters,
     },
     signal,
   );
@@ -110,7 +113,7 @@ export async function getAllOrganizersApi(
     const response = await getOrganizersApi(
       {
         page,
-        limit: 20,
+        ...filters,
       },
       signal,
     );

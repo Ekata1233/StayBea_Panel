@@ -10,13 +10,23 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { EventDetails, ReviewEventInput, ReviewStatus } from "@/app/admin/events/all-events/[eventId]/types/eventDetails.types";
-import { getApiError, getEventDetailsApi, reviewEventApi } from "@/app/admin/events/all-events/[eventId]/services/eventDetails.service";
 
+import type {
+  EventDetails,
+  EventDetailsMode,
+  EventReactivation,
+  ReviewEventInput,
+  ReviewStatus,
+} from "@/app/admin/events/all-events/[eventId]/types/eventDetails.types";
 
+import {
+  getApiError,
+  getEventDetailsApi,
+  reviewEventApi,
+} from "@/app/admin/events/all-events/[eventId]/services/eventDetails.service";
 
 // ============================================
-// NOTIFICATION TYPE
+// NOTIFICATION
 // ============================================
 
 interface EventNotification {
@@ -30,6 +40,20 @@ interface EventNotification {
 
 interface EventDetailsContextType {
   eventId: string;
+
+  originalEventId: string | null;
+
+  reactivationId: string | null;
+
+  mode: EventDetailsMode;
+
+  isReactivation: boolean;
+
+  reactivation: EventReactivation | null;
+
+  reviewStatus: string | null;
+
+  reviewRejectionReason: string | null;
 
   event: EventDetails | null;
 
@@ -57,6 +81,10 @@ interface EventDetailsContextType {
 interface EventDetailsProviderProps {
   eventId: string;
 
+  mode?: EventDetailsMode;
+
+  token?: string | null;
+
   children: ReactNode;
 }
 
@@ -65,9 +93,9 @@ interface EventDetailsProviderProps {
 // ============================================
 
 const EventDetailsContext =
-  createContext<EventDetailsContextType | undefined>(
-    undefined,
-  );
+  createContext<
+    EventDetailsContextType | undefined
+  >(undefined);
 
 // ============================================
 // CONTEXT PROVIDER
@@ -75,6 +103,8 @@ const EventDetailsContext =
 
 export function EventDetailsProvider({
   eventId,
+  mode = "event",
+  token,
   children,
 }: EventDetailsProviderProps) {
   // ==========================================
@@ -85,7 +115,7 @@ export function EventDetailsProvider({
     useState<EventDetails | null>(null);
 
   const [loading, setLoading] =
-    useState<boolean>(true);
+    useState(true);
 
   const [error, setError] =
     useState<string | null>(null);
@@ -97,15 +127,58 @@ export function EventDetailsProvider({
     useState<EventNotification | null>(null);
 
   // ==========================================
+  // EVENT MODE
+  // ==========================================
+
+  const isReactivation =
+    mode === "reactivation";
+
+  const reactivation =
+    isReactivation
+      ? event?.reactivation ?? null
+      : null;
+
+  // ==========================================
+  // IDS
+  // ==========================================
+
+  const originalEventId =
+    isReactivation
+      ? reactivation?.eventId ??
+        event?.id ??
+        null
+      : eventId;
+
+  const reactivationId =
+    isReactivation
+      ? eventId
+      : null;
+
+  // ==========================================
+  // REVIEW STATUS
+  // ==========================================
+
+  const reviewStatus = isReactivation
+    ? reactivation?.status ??
+      event?.reactivationStatus ??
+      null
+    : event?.status ?? null;
+
+  const reviewRejectionReason =
+    isReactivation
+      ? reactivation?.rejectionReason ?? null
+      : event?.rejectionReason ?? null;
+
+  // ==========================================
   // REFS
   // ==========================================
 
   const abortControllerRef =
     useRef<AbortController | null>(null);
 
-  const mutationRef = useRef<boolean>(false);
+  const mutationRef = useRef(false);
 
-  const mountedRef = useRef<boolean>(true);
+  const mountedRef = useRef(true);
 
   // ==========================================
   // CLEAR NOTIFICATION
@@ -116,22 +189,24 @@ export function EventDetailsProvider({
   }, []);
 
   // ==========================================
-  // GET EVENT DETAILS
+  // FETCH DETAILS
   // ==========================================
 
-  const fetchEventDetails =
-    useCallback(async (): Promise<void> => {
+  const fetchEventDetails = useCallback(
+    async (): Promise<void> => {
       if (!mountedRef.current) return;
 
-      if (!eventId?.trim()) {
-        setError("Event ID is required.");
+      if (!eventId.trim()) {
+        setError(
+          isReactivation
+            ? "Reactivation ID is required."
+            : "Event ID is required.",
+        );
 
         setLoading(false);
 
         return;
       }
-
-      // Cancel previous GET request
 
       abortControllerRef.current?.abort();
 
@@ -144,18 +219,13 @@ export function EventDetailsProvider({
 
         setError(null);
 
-        console.log(
-          "[EVENT DETAILS] Fetching event:",
-          eventId,
-        );
-
         const response =
           await getEventDetailsApi(
             eventId,
             controller.signal,
+            mode,
+            token,
           );
-
-        // Ignore cancelled or outdated requests
 
         if (
           controller.signal.aborted ||
@@ -167,20 +237,22 @@ export function EventDetailsProvider({
 
         setEvent(response);
 
-        console.log(
-          "[EVENT DETAILS] Successfully fetched:",
-          response.id,
-        );
+        console.log("[EVENT DETAILS] Success:", {
+          mode,
 
-        console.log(
-          "[EVENT DETAILS] Event type:",
-          response.eventDurationType,
-        );
+          eventId: response.id,
 
-        console.log(
-          "[EVENT DETAILS] Event status:",
-          response.status,
-        );
+          eventDurationType:
+            response.eventDurationType,
+
+          eventStatus: response.status,
+
+          reactivationId:
+            response.reactivationId,
+
+          reactivationStatus:
+            response.reactivationStatus,
+        });
       } catch (err: unknown) {
         if (
           controller.signal.aborted ||
@@ -192,12 +264,12 @@ export function EventDetailsProvider({
 
         const message = getApiError(err);
 
+        setError(message);
+
         console.error(
           "[EVENT DETAILS] Error:",
           message,
         );
-
-        setError(message);
       } finally {
         if (
           !controller.signal.aborted &&
@@ -209,95 +281,109 @@ export function EventDetailsProvider({
           abortControllerRef.current = null;
         }
       }
-    }, [eventId]);
+    },
+    [
+      eventId,
+      mode,
+      isReactivation,
+      token,
+    ],
+  );
 
   // ==========================================
-  // REVIEW EVENT
+  // REVIEW EVENT / REACTIVATION
   // ==========================================
 
   const reviewEvent = useCallback(
     async (
       input: ReviewEventInput,
     ): Promise<boolean> => {
-      // Prevent duplicate API requests
-
       if (
         mutationRef.current ||
-        !mountedRef.current
+        !mountedRef.current ||
+        loading ||
+        error
       ) {
         return false;
       }
 
-      // ======================================
-      // VALIDATE EVENT ID
-      // ======================================
+      const reviewId =
+        isReactivation
+          ? reactivationId
+          : originalEventId;
 
-      if (!eventId?.trim()) {
+      if (!reviewId) {
         setNotification({
           type: "error",
-          message: "Event ID is required.",
+          message: "Review ID is missing.",
         });
 
         return false;
       }
 
       // ======================================
-      // VALIDATE REVIEW STATUS
+      // VALIDATE CURRENT STATUS
       // ======================================
 
-      const allowedStatuses: ReviewStatus[] = [
-        "APPROVED",
-        "UNDER_REVIEW",
-        "REJECTED",
-      ];
+      const canReview =
+        reviewStatus === "SUBMITTED" ||
+        reviewStatus === "UNDER_REVIEW";
 
-      if (
-        !allowedStatuses.includes(input.status)
-      ) {
+      if (!canReview) {
         setNotification({
           type: "error",
-          message: "Invalid review status.",
-        });
 
-        return false;
-      }
-
-      // ======================================
-      // VALIDATE REJECTION REASON
-      // ======================================
-
-      if (
-        input.status === "REJECTED" &&
-        !input.rejectionReason?.trim()
-      ) {
-        setNotification({
-          type: "error",
           message:
-            "Please enter a rejection reason.",
+            "Review actions are not available for the current status.",
+        });
+
+        return false;
+      }
+
+      if (
+        input.status === "UNDER_REVIEW" &&
+        reviewStatus !== "SUBMITTED"
+      ) {
+        setNotification({
+          type: "error",
+
+          message:
+            "Only submitted requests can be moved under review.",
         });
 
         return false;
       }
 
       // ======================================
-      // PREPARE REQUEST PAYLOAD
+      // VALIDATE PAYLOAD
       // ======================================
 
-      const payload: ReviewEventInput =
-        input.status === "REJECTED"
-          ? {
-              status: "REJECTED",
+      let payload: ReviewEventInput;
 
-              rejectionReason:
-                input.rejectionReason.trim(),
-            }
-          : {
-              status: input.status,
-            };
+      if (input.status === "REJECTED") {
+        const rejectionReason =
+          input.rejectionReason.trim();
 
-      // ======================================
-      // START REVIEW REQUEST
-      // ======================================
+        if (!rejectionReason) {
+          setNotification({
+            type: "error",
+
+            message:
+              "Please enter a rejection reason.",
+          });
+
+          return false;
+        }
+
+        payload = {
+          status: "REJECTED",
+          rejectionReason,
+        };
+      } else {
+        payload = {
+          status: input.status,
+        };
+      }
 
       mutationRef.current = true;
 
@@ -306,43 +392,39 @@ export function EventDetailsProvider({
 
         setNotification(null);
 
-        console.log(
-          "[EVENT REVIEW] Event ID:",
-          eventId,
-        );
-
-        console.log(
-          "[EVENT REVIEW] Requested status:",
-          input.status,
-        );
-
-        // Call review API
-
-        const response = await reviewEventApi(
-          eventId,
-          payload,
-        );
+        const response =
+          await reviewEventApi(
+            reviewId,
+            payload,
+            mode,
+            token,
+          );
 
         if (!mountedRef.current) {
           return true;
         }
 
         // ====================================
-        // SUCCESS MESSAGE
+        // SUCCESS NOTIFICATION
         // ====================================
+
+        const entityName =
+          isReactivation
+            ? "Reactivation request"
+            : "Event";
 
         const successMessages: Record<
           ReviewStatus,
           string
         > = {
           APPROVED:
-            "Event approved successfully.",
+            `${entityName} approved successfully.`,
 
           UNDER_REVIEW:
-            "Event moved under review successfully.",
+            `${entityName} moved under review successfully.`,
 
           REJECTED:
-            "Event rejected successfully.",
+            `${entityName} rejected successfully.`,
         };
 
         setNotification({
@@ -353,14 +435,7 @@ export function EventDetailsProvider({
             successMessages[input.status],
         });
 
-        console.log(
-          "[EVENT REVIEW] Successfully updated:",
-          input.status,
-        );
-
-        // ====================================
-        // REFRESH EVENT DETAILS
-        // ====================================
+        // Refresh actual backend data
 
         await fetchEventDetails();
 
@@ -368,15 +443,9 @@ export function EventDetailsProvider({
       } catch (err: unknown) {
         const message = getApiError(err);
 
-        console.error(
-          "[EVENT REVIEW] Error:",
-          message,
-        );
-
         if (mountedRef.current) {
           setNotification({
             type: "error",
-
             message,
           });
         }
@@ -390,11 +459,21 @@ export function EventDetailsProvider({
         }
       }
     },
-    [eventId, fetchEventDetails],
+    [
+      mode,
+      token,
+      isReactivation,
+      reactivationId,
+      originalEventId,
+      reviewStatus,
+      loading,
+      error,
+      fetchEventDetails,
+    ],
   );
 
   // ==========================================
-  // INITIAL FETCH & CLEANUP
+  // INITIAL FETCH
   // ==========================================
 
   useEffect(() => {
@@ -436,6 +515,20 @@ export function EventDetailsProvider({
       () => ({
         eventId,
 
+        originalEventId,
+
+        reactivationId,
+
+        mode,
+
+        isReactivation,
+
+        reactivation,
+
+        reviewStatus,
+
+        reviewRejectionReason,
+
         event,
 
         loading,
@@ -454,6 +547,13 @@ export function EventDetailsProvider({
       }),
       [
         eventId,
+        originalEventId,
+        reactivationId,
+        mode,
+        isReactivation,
+        reactivation,
+        reviewStatus,
+        reviewRejectionReason,
         event,
         loading,
         error,
@@ -464,10 +564,6 @@ export function EventDetailsProvider({
         clearNotification,
       ],
     );
-
-  // ==========================================
-  // RETURN PROVIDER
-  // ==========================================
 
   return (
     <EventDetailsContext.Provider value={value}>
@@ -485,7 +581,7 @@ export function useEventDetails(): EventDetailsContextType {
     EventDetailsContext,
   );
 
-  if (context === undefined) {
+  if (!context) {
     throw new Error(
       "useEventDetails must be used within an EventDetailsProvider",
     );

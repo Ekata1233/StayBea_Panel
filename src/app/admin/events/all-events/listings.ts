@@ -19,6 +19,13 @@ export interface Listing {
   booked?: number;
   capacity?: number;
   matches?: number;
+  eventDurationType?: "SINGLE_DAY" | "MULTI_DAY";
+
+eventStatus?: string;
+
+eventDateStatus?: string | null;
+
+isTrending?: boolean;
 }
 
 export const listings: Listing[] = [

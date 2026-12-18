@@ -16,6 +16,7 @@ import {
   Crown,
   Gift,
   Ticket,
+  Flag,
   Bell,
   RefreshCw,
 } from "lucide-react";
@@ -49,6 +50,8 @@ import UserWallet from "./components/UserWallet";
 import UserPackage from "./components/UserPackage";
 
 import UserGifts from "./components/UserGifts";
+
+import UserReports from "./components/UserReports";
 
 import UserEvents from "./components/UserEvents";
 
@@ -113,6 +116,7 @@ const TABS = [
     label: "Events",
     icon: Ticket,
   },
+  { key: "reports", label: "Reports", icon: Flag },
   // {
   //   key: "activity",
   //   label: "Activity",
@@ -177,7 +181,7 @@ function UserDetailsContent({
     useUserContext();
 
   const [activeTab, setActiveTab] =
-    useState<UserDetailTab>("overview");
+    useState<UserDetailTab | "reports">("overview");
 
   const [refreshKey, setRefreshKey] =
     useState(0);
@@ -276,6 +280,9 @@ function UserDetailsContent({
             {...tabProps}
           />
         );
+
+      case "reports":
+        return <UserReports {...tabProps} />;
 
       case "activity":
         return (

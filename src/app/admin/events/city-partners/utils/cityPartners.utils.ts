@@ -84,7 +84,7 @@ export function getPartnerInitials(
 // ==========================================
 
 export function formatOrganizerStatus(
-  status: OrganizerStatus,
+  status: OrganizerStatus | "DELETED",
 ): string {
   return status
     .toLowerCase()

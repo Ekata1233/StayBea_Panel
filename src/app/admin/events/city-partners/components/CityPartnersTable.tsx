@@ -19,13 +19,18 @@ import {
   getPartnerCity,
 } from "../utils/cityPartners.utils";
 
+import { businessStatuses, accountStatuses } from "../types/cityPartners.types";
+import { formatOrganizerStatus } from "../utils/cityPartners.utils";
+import CityPartnersPagination from "./CityPartnersPagination";
 import CityPartnerAvatar from "./CityPartnerAvatar";
 import CityPartnerStatus from "./CityPartnerStatus";
 import CityPartnerRating from "./CityPartnerRating";
 
 export default function CityPartnersTable() {
   const {
-    activePartners,
+    paginatedPartners,
+    filters,
+    setFilters,
     loading,
     error,
   } = useCityPartners();
@@ -40,12 +45,40 @@ export default function CityPartnersTable() {
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4">
 
         <h2 className="text-base font-bold text-[#201f1d]">
-          Active partners
+          {filters.status || filters.accountStatus ? "Organizers" : "All organizers"}
         </h2>
 
         <p className="text-sm text-[#91897e]">
           Click a partner for full dashboard
         </p>
+
+        <div className="ml-auto flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-[#766e65]">
+            Business status
+            <select
+              className="mt-1 block rounded-lg border border-[#e7e1d7] bg-white px-3 py-2 text-sm text-[#201f1d]"
+              value={filters.status ?? ""}
+              onChange={e => setFilters({ ...filters, status: businessStatuses.find(value => value === e.target.value) })}
+            >
+              <option value="">All business statuses</option>
+              {businessStatuses.map(value => <option key={value} value={value}>{formatOrganizerStatus(value)}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[#766e65]">
+            Account status
+            <select
+              className="mt-1 block rounded-lg border border-[#e7e1d7] bg-white px-3 py-2 text-sm text-[#201f1d]"
+              value={filters.accountStatus ?? ""}
+              onChange={e => setFilters({ ...filters, accountStatus: accountStatuses.find(value => value === e.target.value) })}
+            >
+              <option value="">All account statuses</option>
+              {accountStatuses.map(value => <option key={value} value={value}>{formatOrganizerStatus(value)}</option>)}
+            </select>
+          </label>
+          {(filters.status || filters.accountStatus) && (
+            <button type="button" onClick={() => setFilters({})} className="px-2 py-2 text-sm font-semibold text-[#bd365c]">Reset</button>
+          )}
+        </div>
 
       </div>
 
@@ -102,7 +135,10 @@ export default function CityPartnersTable() {
                 scope="col"
                 className="w-[10%] px-4 py-3"
               >
-                Status
+                Business status
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Account status
               </th>
 
               <th
@@ -124,10 +160,10 @@ export default function CityPartnersTable() {
 
             {/* LOADING */}
 
-            {loading && !activePartners.length ? (
+            {loading && !paginatedPartners.length ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-5 py-14"
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
@@ -135,31 +171,31 @@ export default function CityPartnersTable() {
                     <Loader2 className="h-6 w-6 animate-spin text-[#e9537a]" />
 
                     <p className="text-xs text-[#91897e]">
-                      Loading active partners...
+                      Loading organizers...
                     </p>
 
                   </div>
                 </td>
               </tr>
 
-            ) : error && !activePartners.length ? (
+            ) : error && !paginatedPartners.length ? (
 
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-5 py-12 text-center text-sm text-[#91897e]"
                 >
-                  Unable to load active partners.
+                  Unable to load organizers.
                 </td>
               </tr>
 
-            ) : activePartners.length === 0 ? (
+            ) : paginatedPartners.length === 0 ? (
 
               /* EMPTY STATE */
 
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-5 py-14"
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
@@ -169,11 +205,11 @@ export default function CityPartnersTable() {
                     </div>
 
                     <h3 className="text-sm font-bold text-[#201f1d]">
-                      No active partners found
+                      No organizers found
                     </h3>
 
                     <p className="text-xs text-[#91897e]">
-                      Active organizers will appear here.
+                      Try changing the status filters.
                     </p>
 
                   </div>
@@ -182,9 +218,9 @@ export default function CityPartnersTable() {
 
             ) : (
 
-              /* ACTIVE PARTNER ROWS */
+              /* ORGANIZER ROWS */
 
-              activePartners.map((partner) => {
+              paginatedPartners.map((partner) => {
                 const name = getPartnerName(partner);
 
                 const city = getPartnerCity(
@@ -338,6 +374,10 @@ export default function CityPartnersTable() {
                         OPEN BUTTON
                     ========================================== */}
 
+                    <td className="px-4 py-3">
+                      {partner.accountStatus ? <CityPartnerStatus status={partner.accountStatus} /> : "?"}
+                    </td>
+
                     <td className="px-5 py-3 text-right">
 
                       <Link
@@ -360,6 +400,7 @@ export default function CityPartnersTable() {
 
       </div>
 
+      <CityPartnersPagination />
     </section>
   );
 }

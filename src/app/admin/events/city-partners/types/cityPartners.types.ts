@@ -1,12 +1,10 @@
-export type OrganizerStatus =
-  | "DRAFT"
-  | "UNDER_REVIEW"
-  | "CHANGES_REQUIRED"
-  | "AGREEMENT_PENDING"
-  | "ACTIVE"
-  | "REJECTED"
-  | "SUSPENDED"
-  | "TERMINATED";
+export const businessStatuses = [
+  "DRAFT", "UNDER_REVIEW", "CHANGES_REQUIRED", "AGREEMENT_PENDING",
+  "ACTIVE", "REJECTED", "SUSPENDED", "TERMINATED",
+] as const;
+export const accountStatuses = ["ACTIVE", "SUSPENDED", "DELETED"] as const;
+export type OrganizerStatus = (typeof businessStatuses)[number];
+export type AccountStatus = (typeof accountStatuses)[number];
 
 export interface OrganizerSummary {
   totalOrganizers: number;
@@ -34,6 +32,7 @@ export interface Organizer {
   totalEvents: number;
 
   status: OrganizerStatus;
+  accountStatus?: AccountStatus | null;
 
   principalPlace: string | null;
 
@@ -83,8 +82,12 @@ export interface OrganizerQuery {
   limit?: number;
   search?: string;
   status?: OrganizerStatus;
+  accountStatus?: AccountStatus;
+
   sortBy?: string;
 }
+
+export type StatusFilters = Pick<OrganizerQuery, "status" | "accountStatus">;
 
 export interface CityPartnersStats {
   activePartners: number;
