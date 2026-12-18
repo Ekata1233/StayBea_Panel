@@ -1,4 +1,12 @@
-import { getEventApiFilters, resolvePublishedStatus, type EventDurationType, type EventFilterKey } from "../eventFilters";
+import { API_BASE_URL } from "@/utils/api";
+
+import {
+  getEventApiFilters,
+  resolvePublishedStatus,
+  type EventDurationType,
+  type EventFilterKey,
+} from "../eventFilters";
+
 import type {
   ReactivationItem,
   ReactivationListing,
@@ -7,19 +15,13 @@ import type {
 } from "./reactivations.types";
 
 // ==========================================
-// API BASE URL
-// ==========================================
-
-const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_BASE_URL || "https://dev-api.welvors.com/api")
-    .replace(/\/+$/, "")
-    .replace(/\/api$/, "") + "/api";
-
-// ==========================================
 // DATE FORMAT
 // ==========================================
 
-function formatDate(value?: string | null, timezone = "Asia/Kolkata"): string {
+function formatDate(
+  value?: string | null,
+  timezone = "Asia/Kolkata",
+): string {
   if (!value) return "—";
 
   const date = new Date(value);
@@ -55,7 +57,9 @@ function formatDate(value?: string | null, timezone = "Asia/Kolkata"): string {
 // NORMALIZE RESPONSE
 // ==========================================
 
-function toReactivationListing(item: ReactivationItem): ReactivationListing {
+function toReactivationListing(
+  item: ReactivationItem,
+): ReactivationListing {
   const event = item.event;
 
   const organizer = item.organizer ?? event?.organizer;
@@ -70,9 +74,17 @@ function toReactivationListing(item: ReactivationItem): ReactivationListing {
       ? item.proposedDates
       : [];
 
-  const primaryDate = dates.find((date) => date.isPrimary) ?? dates[0];
-  const publishedDate = item.publishedDates?.find(date => date.isPrimary) ?? item.publishedDates?.[0];
-  const dateStatus = item.eventDateStatus ?? publishedDate?.status ?? primaryDate?.status;
+  const primaryDate =
+    dates.find((date) => date.isPrimary) ?? dates[0];
+
+  const publishedDate =
+    item.publishedDates?.find((date) => date.isPrimary) ??
+    item.publishedDates?.[0];
+
+  const dateStatus =
+    item.eventDateStatus ??
+    publishedDate?.status ??
+    primaryDate?.status;
 
   // ========================================
   // REACTIVATION ID
@@ -81,20 +93,24 @@ function toReactivationListing(item: ReactivationItem): ReactivationListing {
   const reactivationId = item.reactivationId ?? item.id;
 
   if (!reactivationId) {
-    throw new Error("Reactivation ID is missing in the API response.");
+    throw new Error(
+      "Reactivation ID is missing in the API response.",
+    );
   }
 
   // ========================================
   // ORIGINAL EVENT ID
   // ========================================
 
-  const eventId = item.eventId ?? event?.eventId ?? event?.id;
+  const eventId =
+    item.eventId ?? event?.eventId ?? event?.id;
 
   if (!eventId) {
     throw new Error("Original event ID is missing.");
   }
 
-  const durationType = item.eventDurationType ?? event?.eventDurationType;
+  const durationType =
+    item.eventDurationType ?? event?.eventDurationType;
 
   // ========================================
   // NORMALIZED TABLE DATA
@@ -102,20 +118,28 @@ function toReactivationListing(item: ReactivationItem): ReactivationListing {
 
   return {
     id: reactivationId,
+
     city:
-      event?.pickupCity || event?.organizerVenue?.city || organizer?.city || "",
+      event?.pickupCity ||
+      event?.organizerVenue?.city ||
+      organizer?.city ||
+      "",
+
     venue:
       event?.venueName ||
       event?.organizerVenue?.name ||
       event?.destinationPlace ||
       "",
+
     isTrending: event?.isTrending,
 
     eventId,
 
     title: event?.title ?? item.title ?? "Untitled event",
 
-    icon: event?.category?.icon || (durationType === "MULTI_DAY" ? "✈️" : "🎉"),
+    icon:
+      event?.category?.icon ||
+      (durationType === "MULTI_DAY" ? "✈️" : "🎉"),
 
     format:
       durationType === "MULTI_DAY"
@@ -124,12 +148,16 @@ function toReactivationListing(item: ReactivationItem): ReactivationListing {
           ? "Single-day event"
           : "—",
 
-    organizer: organizer?.brandName || organizer?.legalName || "—",
+    organizer:
+      organizer?.brandName || organizer?.legalName || "—",
 
-    previousStatus: item.previousEventStatus ?? "UNKNOWN",
+    previousStatus:
+      item.previousEventStatus ?? "UNKNOWN",
 
     status: resolvePublishedStatus(
-      (item.status ?? item.reactivationStatus ?? "UNKNOWN").trim().toUpperCase(),
+      (item.status ?? item.reactivationStatus ?? "UNKNOWN")
+        .trim()
+        .toUpperCase(),
       dateStatus,
     ),
 
@@ -162,13 +190,45 @@ export async function fetchReactivationsPage(
     page: String(page),
     limit: String(limit),
   });
-  const filters = getEventApiFilters(duration, status === "PAUSED" ? "ALL" : status);
-  if (filters.eventDurationType) params.set("eventDurationType", filters.eventDurationType);
-  if (status === "PAUSED") params.set("status", status);
-  else if (filters.status) params.set("status", filters.status);
-  if (filters.eventDateStatus) params.set("eventDateStatus", filters.eventDateStatus);
 
-  const endpoint = `${API_BASE_URL}/admin/event-reactivations/get-all?${params.toString()}`;
+  // ========================================
+  // API FILTERS
+  // ========================================
+
+  const filters = getEventApiFilters(
+    duration,
+    status === "PAUSED" ? "ALL" : status,
+  );
+
+  if (filters.eventDurationType) {
+    params.set(
+      "eventDurationType",
+      filters.eventDurationType,
+    );
+  }
+
+  if (status === "PAUSED") {
+    params.set("status", status);
+  } else if (filters.status) {
+    params.set("status", filters.status);
+  }
+
+  if (filters.eventDateStatus) {
+    params.set(
+      "eventDateStatus",
+      filters.eventDateStatus,
+    );
+  }
+
+  // ========================================
+  // API ENDPOINT
+  // ========================================
+
+  const endpoint = `${API_BASE_URL}/api/admin/event-reactivations/get-all?${params.toString()}`;
+
+  // ========================================
+  // API REQUEST
+  // ========================================
 
   const response = await fetch(endpoint, {
     method: "GET",
@@ -188,11 +248,13 @@ export async function fetchReactivationsPage(
     },
   });
 
-  const payload = (await response.json()) as ReactivationsResponse;
+  const payload =
+    (await response.json()) as ReactivationsResponse;
 
   if (!response.ok || !payload?.success) {
     throw new Error(
-      payload?.message || `Unable to fetch reactivations (${response.status})`,
+      payload?.message ||
+        `Unable to fetch reactivations (${response.status})`,
     );
   }
 
@@ -217,7 +279,9 @@ export async function fetchReactivationsPage(
     typeof payload.pagination.hasNextPage !== "boolean" ||
     typeof payload.pagination.hasPreviousPage !== "boolean"
   ) {
-    throw new Error("Invalid reactivation pagination response.");
+    throw new Error(
+      "Invalid reactivation pagination response.",
+    );
   }
 
   const rows = payload.data.map(toReactivationListing);
